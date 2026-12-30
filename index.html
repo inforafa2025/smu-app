@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0E6E78">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SMU">
+<title>SMU</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  /* Casca instalável 1.0.0. Não guarda dados: só abre o sistema. */
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html,body{margin:0;height:100%;background:#F4F5F7;color:#0B1B33;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  #app{position:fixed;inset:0;width:100%;height:100%;border:0;display:none;background:#F4F5F7}
+  .tela{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;background:#F4F5F7;overflow:auto}
+  .tela.on{display:flex}
+  .ico{width:104px;height:104px;border-radius:27px;margin-bottom:20px}
+  h1{margin:0 0 8px;font-size:27px}
+  p{margin:0;color:#4B5565;font-size:16px;line-height:1.45;max-width:340px}
+  .bt{display:grid;place-items:center;width:100%;max-width:340px;height:54px;margin-top:24px;border:0;border-radius:27px;font:inherit;font-weight:700;font-size:17px;color:#fff;background:#FF6A00;cursor:pointer;text-decoration:none}
+  .bt.s{margin-top:12px;background:#fff;border:1px solid #CFD4DC;color:#0B1B33}
+  .passos{width:100%;max-width:340px;margin-top:20px;padding:16px 18px;border-radius:14px;border:1px solid #E3E6EB;background:#fff;font-size:16px;line-height:1.75;text-align:left}
+  .gira{width:30px;height:30px;border-radius:50%;border:3px solid #0E6E78;border-top-color:transparent;animation:g 1s linear infinite;margin-top:24px}
+  @keyframes g{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<iframe id="app" title="SMU" allow="web-share; clipboard-write"></iframe>
+
+<div class="tela" id="abrindo"><img class="ico" src="icon-192.png" alt=""><h1>SMU</h1><p>Abrindo…</p><div class="gira"></div></div>
+
+<div class="tela" id="instalar">
+  <img class="ico" src="icon-192.png" alt=""><h1>SMU</h1><p>Sistema de Medição de Utilidades</p>
+  <button class="bt" id="btInstalar" hidden>Instalar aplicativo</button>
+  <div class="passos" id="passosAndroid" hidden><b>Para instalar, no Chrome:</b><br>1. Toque nos <b>três pontinhos ⋮</b><br>2. Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b></div>
+  <div class="passos" id="passosIphone" hidden><b>Para instalar, no Safari:</b><br>1. Toque em <b>Compartilhar</b><br>2. Toque em <b>Adicionar à Tela de Início</b><br>3. Toque em <b>Adicionar</b></div>
+  <div class="passos" id="jaInstalado" hidden>✓ Instalado. Abra pelo ícone <b>SMU</b> na tela do celular.</div>
+</div>
+
+<div class="tela" id="planoB">
+  <img class="ico" src="icon-192.png" alt=""><h1>O SMU não abriu</h1>
+  <p>Confira a internet do celular e tente de novo.</p>
+  <button class="bt" id="btTentar">Tentar de novo</button>
+  <a class="bt s" id="btNavegador" target="_blank" rel="noopener">Abrir no navegador</a>
+</div>
+
+<script>
+(function(){
+  const WEBAPP='https://script.google.com/macros/s/AKfycbx2WtsAMf9IZSRDno8Z63H3hlMiWJf524F8GAVPnCAWfy7PCeMryiE4N2YEDADfK3nYDA/exec';
+  const ESPERA=30000;
+  const $=id=>document.getElementById(id);
+  const mostrar=id=>['abrindo','instalar','planoB'].forEach(t=>$(t).classList.toggle('on',t===id));
+  const hoje=()=>new Date().toDateString();
+  $('btNavegador').href=WEBAPP;
+  const modo=m=>matchMedia('(display-mode: '+m+')').matches;
+  const instalado=modo('standalone')||modo('fullscreen')||navigator.standalone===true||new URLSearchParams(location.search).has('app');
+  const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+  // ---- No navegador: página de instalação ----
+  if(!instalado){
+    mostrar('instalar');
+    if(iphone){$('passosIphone').hidden=false;return;}
+    let pedido=null,feito=false;
+    addEventListener('beforeinstallprompt',e=>{e.preventDefault();pedido=e;$('btInstalar').hidden=false;$('passosAndroid').hidden=true;});
+    addEventListener('appinstalled',()=>{feito=true;$('btInstalar').hidden=true;$('passosAndroid').hidden=true;$('jaInstalado').hidden=false;});
+    setTimeout(()=>{if(!pedido&&!feito)$('passosAndroid').hidden=false;},2500);
+    $('btInstalar').onclick=async()=>{
+      if(!pedido)return;
+      const p=pedido;pedido=null;$('btInstalar').hidden=true;p.prompt();
+      let r=null;try{r=await p.userChoice;}catch(e){}
+      if(!feito&&(!r||r.outcome!=='accepted'))$('passosAndroid').hidden=false;
+    };
+    return;
+  }
+
+  // ---- App instalado: abre o sistema em tela cheia ----
+  const frame=$('app');
+  let pronto=false,timer=null,dia='';
+  function falhou(){clearTimeout(timer);mostrar('planoB');}
+  function abrir(){
+    pronto=false;dia=hoje();clearTimeout(timer);
+    if(navigator.onLine===false){falhou();return;}
+    mostrar('abrindo');frame.style.display='block';
+    frame.src=WEBAPP+'?t='+Date.now();
+    timer=setTimeout(()=>{if(!pronto)falhou();},ESPERA);
+  }
+  // Só aceita aviso vindo da página do Google. Nenhum dado de medição passa por aqui.
+  addEventListener('message',e=>{
+    if(!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)||!e.data)return;
+    if(e.data.smu==='pronto'){pronto=true;clearTimeout(timer);mostrar('');}
+    if(e.data.smu==='erro')falhou();
+  });
+  // O celular pode manter o app aberto de um dia para o outro: recarrega para medir com a data certa.
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dia!==hoje())abrir();});
+  $('btTentar').onclick=abrir;
+  abrir();
+})();
+</script>
+</body>
+</html>
